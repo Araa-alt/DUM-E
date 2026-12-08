@@ -1,38 +1,92 @@
+import unittest
+from unittest.mock import Mock, patch, call
 
-import time
-
-MAX_RETRIES = 3
-RETRYABLE_CODES = {429, 500, 502, 503, 504}
-
-# Simulate two failures followed by success
-simulated_responses = [503, 503, 200]
+from google.genai import errors
+from main import generate_response_with_retry
 
 
-def fake_api_call():
-    status = simulated_responses.pop(0)
+class TestRetryLogic(unittest.TestCase):
 
-    if status != 200:
-        raise Exception(f"HTTP {status}")
+    @patch("main.time.sleep")
+    def test_retries_twice_then_succeeds(self, mock_sleep):
 
-    return "DUM-E response received!"
+        client = Mock()
+
+        client.models.generate_content.side_effect = [
+            errors.APIError(503, {"message": "Server overloaded"}),
+            errors.APIError(503, {"message": "Server overloaded"}),
+            Mock(text="DUM-E response received!")
+        ]
+
+        result = generate_response_with_retry(
+            client,
+            [],
+            "Test instructions"
+        )
+
+        self.assertEqual(result, "DUM-E response received!")
+
+        self.assertEqual(
+            client.models.generate_content.call_count,
+            3
+        )
+
+        mock_sleep.assert_has_calls([
+            call(2),
+            call(4)
+        ])
+
+    @patch("main.time.sleep")
+    def test_non_retryable_error(self, mock_sleep):
+
+        client = Mock()
+
+        client.models.generate_content.side_effect = (
+            errors.APIError(400, {"message": "Bad request"})
+        )
+
+        with self.assertRaises(errors.APIError):
+            generate_response_with_retry(
+                client,
+                [],
+                "Test instructions"
+            )
+
+        self.assertEqual(
+            client.models.generate_content.call_count,
+            1
+        )
+
+        mock_sleep.assert_not_called()
+
+    @patch("main.time.sleep")
+    def test_failure_after_all_retries(self, mock_sleep):
+
+        client = Mock()
+
+        client.models.generate_content.side_effect = [
+            errors.APIError(503, {"message": "Server overloaded"}),
+            errors.APIError(503, {"message": "Server overloaded"}),
+            errors.APIError(503, {"message": "Server overloaded"})
+        ]
+
+        with self.assertRaises(errors.APIError):
+            generate_response_with_retry(
+                client,
+                [],
+                "Test instructions"
+            )
+
+        self.assertEqual(
+            client.models.generate_content.call_count,
+            3
+        )
+
+        mock_sleep.assert_has_calls([
+            call(2),
+            call(4)
+        ])
 
 
-for attempt in range(MAX_RETRIES):
-    try:
-        print(f"Attempt {attempt + 1}...")
-
-        result = fake_api_call()
-
-        print(result)
-        break
-
-    except Exception as error:
-        code = int(str(error).split()[-1])
-
-        if code in RETRYABLE_CODES and attempt < MAX_RETRIES - 1:
-            wait_time = 2 ** (attempt + 1)
-            print(f"Temporary error {code}. Retrying in {wait_time} seconds...")
-            time.sleep(wait_time)
-        else:
-            print("Request failed after retries.")
-            break
+if __name__ == "__main__":
+    unittest.main()

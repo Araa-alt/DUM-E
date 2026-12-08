@@ -9,6 +9,12 @@ import time
 load_dotenv()
 
 
+# ---------- CONFIGURATION ----------
+
+MAX_RETRIES = 3
+RETRYABLE_CODES = {429, 500, 502, 503, 504}
+
+
 # ---------- DUM-E DISPLAY ----------
 
 def introduce():
@@ -30,6 +36,43 @@ def print_error(message):
     print("\n[ DUM-E ALERT ]")
     print(message)
     print()
+
+
+# ---------- GEMINI API WITH RETRIES ----------
+
+def generate_response_with_retry(
+    client,
+    conversation_history,
+    system_instruction
+):
+    for attempt in range(MAX_RETRIES):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=conversation_history,
+                config={
+                    "system_instruction": system_instruction
+                }
+            )
+
+            return response.text
+
+        except errors.APIError as error:
+            if (
+                error.code in RETRYABLE_CODES
+                and attempt < MAX_RETRIES - 1
+            ):
+                wait_time = 2 ** (attempt + 1)
+
+                print_error(
+                    f"Temporary connection issue. "
+                    f"Retrying in {wait_time} seconds..."
+                )
+
+                time.sleep(wait_time)
+
+            else:
+                raise
 
 
 # ---------- MAIN PROGRAM ----------
@@ -70,8 +113,6 @@ def main():
         conversation_history = []
 
         MAX_HISTORY = 6
-        MAX_RETRIES = 3
-        RETRYABLE_CODES = {429, 500, 502, 503, 504}
 
         print("\n" + "-" * 45)
         print("  Conversation started!")
@@ -100,60 +141,41 @@ def main():
                 "parts": [{"text": message}]
             })
 
-            for attempt in range(MAX_RETRIES):
-                try:
-                    response = client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=conversation_history,
-                        config={
-                            "system_instruction": system_instruction
-                        }
-                    )
+            try:
+                response_text = generate_response_with_retry(
+                    client,
+                    conversation_history,
+                    system_instruction
+                )
 
-                    conversation_history.append({
-                        "role": "model",
-                        "parts": [{"text": response.text}]
-                    })
+                conversation_history.append({
+                    "role": "model",
+                    "parts": [{"text": response_text}]
+                })
 
-                    print_response(response.text)
-                    break
+                print_response(response_text)
 
-                except errors.APIError as error:
+            except errors.APIError as error:
+                conversation_history.pop()
 
-                    if (
-                        error.code in RETRYABLE_CODES
-                        and attempt < MAX_RETRIES - 1
-                    ):
-                        wait_time = 2 ** (attempt + 1)
+                print_error(
+                    "I couldn't complete that request. "
+                    "Please try again later."
+                )
 
-                        print_error(
-                            f"Temporary connection issue. "
-                            f"Retrying in {wait_time} seconds..."
-                        )
+                print(f"[Technical details: HTTP {error.code}]")
 
-                        time.sleep(wait_time)
+            except Exception:
+                conversation_history.pop()
 
-                    else:
-                        conversation_history.pop()
-
-                        print_error(
-                            "I couldn't complete that request. "
-                            "Please try again later."
-                        )
-                        print(f"[Technical details: HTTP {error.code}]")
-                        break
-
-                except Exception:
-                    conversation_history.pop()
-
-                    print_error(
-                        "Something unexpected went wrong. "
-                        "Please try again."
-                    )
-                    break
+                print_error(
+                    "Something unexpected went wrong. "
+                    "Please try again."
+                )
 
     finally:
         client.close()
+
         print("\n" + "=" * 45)
         print("       DUM-E SHUT DOWN SAFELY")
         print("=" * 45)
