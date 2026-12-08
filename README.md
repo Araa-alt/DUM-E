@@ -1,46 +1,47 @@
-
 # DUM-E 🤖
 ### Your Context-Aware AI Companion
 
-DUM-E is a terminal-based AI chatbot built with Python and Google's Gemini API. Inspired by Tony Stark's workshop robot, DUM-E is designed to provide conversational, context-aware interactions while maintaining a short-term memory of the ongoing conversation.
+DUM-E is a terminal-based AI chatbot built with Python and Google's Gemini API. It maintains conversation context during an active session using in-memory conversation history and manages memory with a FIFO (First In, First Out) strategy.
 
-## Features
+Inspired by Tony Stark's workshop robot, DUM-E is designed to be a friendly, conversational AI companion.
 
-- **AI-powered conversations:** Uses Google's Gemini API through the official Google Gen AI SDK.
-- **Conversation memory:** Maintains an in-memory conversation history during an active session.
-- **FIFO memory management:** Uses a sliding-window approach to remove older conversation exchanges and retain recent context.
-- **Personalised interaction:** Asks for the user's name and incorporates it into conversations.
-- **Error handling:** Handles API errors and retries temporary failures.
-- **Exponential backoff:** Increases waiting time between retry attempts.
-- **Input validation:** Handles empty messages.
-- **Graceful shutdown:** Closes the API client when the application exits.
+## ✨ Features
 
-## Tech Stack
+- **Gemini API Integration:** Generates AI responses using Google's official `google-genai` Python SDK.
+- **Conversation Memory:** Maintains conversation history throughout an active session.
+- **FIFO Memory Management:** Removes older conversation exchanges when the memory limit is reached.
+- **Retry Mechanism:** Automatically retries requests after temporary API errors.
+- **Error Handling:** Handles API failures and unexpected errors gracefully.
+- **Environment Variables:** Loads API credentials from a local `.env` file.
+- **Automated Testing:** Includes unit tests for retry logic using Python's `unittest` framework.
 
-- Python
-- Google Gemini API
-- Google Gen AI SDK
-- Python Lists
-- VS Code
+## 🛠️ Tech Stack
 
+| Technology | Purpose |
+|---|---|
+| Python | Core programming language |
+| Google Gemini API | AI response generation |
+| google-genai | Official Gemini Python SDK |
+| python-dotenv | Environment variable management |
+| unittest | Automated testing |
+| Git & GitHub | Version control and project hosting |
 
-## Project Structure
+## 📁 Project Structure
 
+```text
 DUM-E/
 ├── tests/
-│   ├── test_gemini.py
+│   ├── check_gemini_connection.py
 │   └── test_retry.py
 ├── main.py
 ├── requirements.txt
 ├── README.md
 └── .gitignore
+```
 
-.env                 # Create locally; not included in GitHub
-.venv/               # Created locally
+**Note:** `.env` and `.venv/` are created locally and are intentionally excluded from GitHub.
 
-
-
-## Setup and Installation
+## 🚀 Getting Started
 
 ### 1. Clone the repository
 
@@ -55,71 +56,103 @@ cd DUM-E
 python -m venv .venv
 ```
 
-### 3. Activate the virtual environment
-
-For Windows PowerShell:
+Activate it on Windows PowerShell:
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-### 4. Install dependencies
+### 3. Install dependencies
 
 ```bash
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
-### 5. Configure your Gemini API key
+### 4. Configure your API key
 
-Create a file named `.env` in the root project directory.
+Create a file named `.env` in the project root:
 
-Add the following line:
-
-```text
+```env
 GEMINI_API_KEY=your_api_key_here
 ```
 
-Replace `your_api_key_here` with your own Gemini API key.
+Replace the placeholder with your own Gemini API key.
 
-**Important:** Never upload your `.env` file or share your API key publicly.
+**Security:** Never upload your `.env` file or expose your API key publicly.
 
-DUM-E automatically loads environment variables using `python-dotenv`.
-
-### 6. Run DUM-E
+### 5. Run DUM-E
 
 ```bash
 python main.py
 ```
 
-Follow the terminal instructions to start chatting with DUM-E.
+Follow the terminal prompts to start chatting. Type `exit` to end the session.
 
+## 🧠 How Conversation Memory Works
 
-## Memory Management
+DUM-E stores conversation messages in a Python list while the program is running.
 
-DUM-E maintains conversation history using a Python list.
+Both user messages and model responses are appended to the conversation history. This history is passed to Gemini with subsequent requests, allowing the chatbot to use earlier messages as context.
 
-Each user message and corresponding model response is stored as a separate entry.
+The project uses a FIFO memory-management strategy:
 
-The current implementation uses a FIFO-based sliding window with a maximum history size of six messages. When the limit is reached, the oldest user-message and model-response pair is removed.
+- Conversation history has a maximum of six messages.
+- When the limit is reached, the oldest two messages are removed.
+- This preserves the three most recent user-model exchanges.
 
-This allows DUM-E to retain recent conversational context while keeping the active history bounded.
+**Important:** Conversation memory is temporary. It is stored in RAM and is cleared when the application shuts down.
 
-**Note:** Conversation memory is session-based and is not permanently stored. It resets when the application closes.
+## 🔁 Retry Mechanism
 
-## Error Handling
+DUM-E includes a retry mechanism for temporary API failures.
 
-The application handles temporary API failures using retry logic. Retryable HTTP errors include 429, 500, 502, 503 and 504.
+- Maximum attempts: 3
+- Retryable HTTP status codes: 429, 500, 502, 503, 504
+- Retry delays: 2 seconds and 4 seconds
 
-Exponential backoff increases the delay between retry attempts.
+Non-retryable errors are handled without unnecessary retries.
 
-## Future Improvements
+## 🧪 Testing
 
-- Persistent conversation memory
-- Database integration
-- Web-based chatbot interface
-- Improved memory management
-- Automated testing
+Run the automated unit tests:
 
-## Author
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
 
-Developed as part of an AI/ML internship project at DecodeLabs.
+The retry tests cover:
+
+1. Successful response after retrying temporary failures.
+2. Immediate handling of non-retryable errors.
+3. Failure after all retry attempts are exhausted.
+
+The tests use mocked API responses and mocked waiting periods, so they do not require live Gemini API requests.
+
+### Manual API Connection Test
+
+To check the Gemini API connection separately:
+
+```bash
+python tests/check_gemini_connection.py
+```
+
+This test makes a real API request and requires a valid API key.
+
+## 🔮 Future Improvements
+
+- Persistent conversation memory using a database.
+- Web-based chatbot interface.
+- Improved memory management and configurable context limits.
+- Conversation export and session management.
+
+## 👩‍💻 Author
+
+**Keerthisai Akkala**
+
+B.Tech Computer Science and Engineering
+
+GitHub: [Araa-alt](https://github.com/Araa-alt)
+
+---
+
+*Built as part of the DecodeLabs AI/ML Internship Project 1: Custom AI Chatbot with Memory.*
