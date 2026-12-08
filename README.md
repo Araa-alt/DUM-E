@@ -26,7 +26,6 @@ DUM-E is a terminal-based AI chatbot built with Python and Google's Gemini API. 
 
 ## Project Structure
 
-```text
 DUM-E/
 ├── tests/
 │   ├── test_gemini.py
@@ -34,9 +33,10 @@ DUM-E/
 ├── main.py
 ├── requirements.txt
 ├── README.md
-├── .gitignore
-└── .env
-```
+└── .gitignore
+
+.env                 # Create locally; not included in GitHub
+.venv/               # Created locally
 
 
 
@@ -45,7 +45,7 @@ DUM-E/
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/Araa-alt/DUM-E.git
 cd DUM-E
 ```
 
