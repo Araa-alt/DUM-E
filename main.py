@@ -112,7 +112,7 @@ def main():
 
         conversation_history = []
 
-        MAX_HISTORY = 6
+        MAX_HISTORY = 40
 
         print("\n" + "-" * 45)
         print("  Conversation started!")
